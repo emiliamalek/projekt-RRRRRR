@@ -7,6 +7,8 @@ date: "2026-11-18"
 library(tidyverse)
 library(naniar)
 library(ggmice)
+library(mice)
+library(ggplot2)
 dane <- read_csv("Car_sale_ads.csv")
 ```
 
