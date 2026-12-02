@@ -47,7 +47,7 @@ gg_miss_upset(dane,
 Jakie reguły powinny spełniać dane?
 - cena:powinna być większa od 0
 - waluta: PLN
-- kondycja: powinna być jedną z wartości: new, used, certified
+- kondycja: powinna być jedną z wartości: new, used
 - marka pojazdu: USUNĄĆ N/A
 - wersja pojazdu (tu chodzi o silnik, np. 1.6, 2.0, 3.0)
 - generacja pojazdu (tu chodzi o generację, np. 1, 2, 3)
@@ -78,7 +78,7 @@ Zdefiniowany szereg reguł, które muszą spelniac nasze dane
 rules <- validator(
   Price > 0,
   Currency == "PLN",
-  Condition %in% c("New", "Used", "Certified"),
+  Condition %in% c("New", "Used"),
   Production_year > 1900 & Production_year < 2026,
   Mileage_km > 0 & Mileage_km < 1000000,
   Power_HP > 0 & Power_HP < 10800,
@@ -110,10 +110,66 @@ Jak zamienic te braki i dlaczego tak (metody: drzewko model np. liniowy, logitow
 
 
 ```{r}
-
+ggmice()
 ```
 
 
+## 2.2 Imputacja braków danych
+
+```{r}
+dane_czyste <- dane %>%
+# Usunięcie duplikatów
+  distinct(across(-Index), .keep_all = TRUE) %>%
+  
+# Uzupełnienie tylko wartości oczywistych 
+  mutate(
+    Displacement_cm3 = ifelse(Fuel_type == "Electric" & is.na(Displacement_cm3), 0, Displacement_cm3),
+    CO2_emissions    = ifelse(Fuel_type == "Electric" & is.na(CO2_emissions), 0, CO2_emissions),
+    Drive            = replace_na(Drive, "Unknown"),
+    Origin_country   = replace_na(Origin_country, "Unknown")
+  ) %>%
+  
+  
+# 3. Filtrowanie TYLKO waluty innej niż PLN, braków NA oraz ewidentnych błędów danych
+  filter(
+    # Tylko polska waluta
+    Currency == "PLN",
+    
+    # Cena: zostawia od najtańszych aut (500 zł) po najdroższe Rolls-Royce'y/Porsche (2,58 mln zł),
+    # wycina tylko błędne BMW X3 za 6,999 mln zł oraz nowe auta wystawione z ratą leasingu (< 25 000 zł)
+    Price >= 500 & Price <= 3000000,
+    !(Condition == "New" & Price < 25000),
+    
+    # Rok produkcji: pełny realny zakres od najstarszego zabytku (1915) do 2021
+    Production_year >= 1915 & Production_year <= 2021,
+    
+    # Przebieg: dla nowych do 5 000 km (auta z placu + demo, wycina błędy 10–54 tys. km),
+    # dla używanych od 1 km do 1 000 000 km (wycina abstrakcyjne wpisy rzędu 1,1 mld km i NA)
+    (Condition == "New" & Mileage_km >= 0 & Mileage_km <= 5000) |
+      (Condition == "Used" & Mileage_km >= 1 & Mileage_km <= 1000000),
+    
+    # Moc silnika: od 4 KM (mikrosamochody Aixam/Ligier i stare zabytki) do 1000 KM (najmocniejsze supersamochody),
+    # wycina błędy 1 KM oraz literówki typu 10 000 KM i NA
+    Power_HP >= 4 & Power_HP <= 1000,
+    
+    # Pojemność: 0 dla elektryków lub od 400 cm3 (mikrosamochody i zabytki) do 8500 cm3 (amerykańskie V8/V10),
+    # wycina literówki rzędu 100 000 cm3 oraz NA w spalinowych
+    (Fuel_type == "Electric" & Displacement_cm3 == 0) |
+      (Fuel_type != "Electric" & Displacement_cm3 >= 400 & Displacement_cm3 <= 8500),
+    
+    # Paliwo: wycina tylko 2 zduplikowane błędne wiersze (Hydrogen z 400 cm3 i fałszywy Zaporożec Ethanol "33333"),
+    # zostawia nawet rzadkie CNG
+    Fuel_type %in% c("Gasoline", "Diesel", "Gasoline + LPG", "Hybrid", "Electric", "Gasoline + CNG"),
+    
+    # Skrzynia biegów i nadwozie: poprawne kategorie (wycina tylko NA w Transmission)
+    Transmission %in% c("Manual", "Automatic"),
+    Type %in% c("SUV", "station_wagon", "sedan", "compact", "city_cars", "minivan", "coupe", "small_cars", "convertible"),
+    
+    # Liczba drzwi: 2 do 5 (wycina błędy 1, 6, 7, 9, 55 drzwi oraz NA)
+    Doors_number %in% 2:5
+  )
+  
+```
 
 
 
