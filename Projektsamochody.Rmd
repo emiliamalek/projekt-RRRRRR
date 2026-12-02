@@ -109,6 +109,9 @@ sum(is.na(dane_naprawione))
 Jak zamienic te braki i dlaczego tak (metody: drzewko model np. liniowy, logitowy, hotdeck) dlaczego taka a nie inna metode wybieramy do wypełniania
 
 
+```{r}
+
+```
 
 
 
