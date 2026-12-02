@@ -9,6 +9,7 @@ library(naniar)
 library(ggmice)
 library(mice)
 library(ggplot2)
+library(skimr)
 dane <- read_csv("Car_sale_ads.csv")
 ```
 
@@ -76,19 +77,22 @@ Zdefiniowany szereg reguł, które muszą spelniac nasze dane
 
 ```{r}
 rules <- validator(
-  Price > 0,
+  Price >= 500 & Price <= 3000000,
+  !(Condition == "New" & Price < 25000),
   Currency == "PLN",
-  Condition %in% c("New", "Used"),
-  Production_year > 1900 & Production_year < 2026,
-  Mileage_km > 0 & Mileage_km < 1000000,
-  Power_HP > 0 & Power_HP < 10800,
-  CO2_emissions > 0 & CO2_emissions < 450,
-  Displacement_cm3 > 0 & Displacement_cm3 < 106000 | is.na(Displacement_cm3),
-  Fuel_type %in% c("Gasoline", "Diesel", "Gasoline + LPG", "Electric", "Hybrid", "Gasoline + CNG"),
-  Drive %in% c("Front wheels", "Rear wheels", "4x4 (permanent)", "4x4 (attached automatically)", "4x4 (attached manually)"),
-  Transmission %in% c("Manual", "Automatic"),
-  Type %in% c("SUV", "sedan", "compact", "station_wagon", "city_cars", "minivan", "coupe", "small_cars", "convertible"),
-  Doors_number > 0 & Doors_number < 6
+  Condition %vin% c("New", "Used"),
+  Production_year >= 1915 & Production_year <= 2021,
+  (Condition == "New" & Mileage_km >= 0 & Mileage_km <= 5000) |
+    (Condition == "Used" & Mileage_km >= 1 & Mileage_km <= 1000000),
+  Power_HP >= 4 & Power_HP <= 1000,
+  (CO2_emissions >= 0 & CO2_emissions <= 450) | is.na(CO2_emissions),
+  (Fuel_type == "Electric" & Displacement_cm3 == 0) |
+    (Fuel_type != "Electric" & Displacement_cm3 >= 400 & Displacement_cm3 <= 8500),
+  Fuel_type %vin% c("Gasoline", "Diesel", "Gasoline + LPG", "Electric", "Hybrid", "Gasoline + CNG"),
+  Drive %vin% c("Front wheels", "Rear wheels", "4x4 (permanent)", "4x4 (attached automatically)", "4x4 (attached manually)", "Unknown"),
+  Transmission %vin% c("Manual", "Automatic"),
+  Type %vin% c("SUV", "sedan", "compact", "station_wagon", "city_cars", "minivan", "coupe", "small_cars", "convertible"),
+  Doors_number >= 2 & Doors_number <= 5
 )
 ```
 
@@ -107,11 +111,6 @@ sum(is.na(dane_naprawione))
 
 
 Jak zamienic te braki i dlaczego tak (metody: drzewko model np. liniowy, logitowy, hotdeck) dlaczego taka a nie inna metode wybieramy do wypełniania
-
-
-```{r}
-ggmice()
-```
 
 
 ## 2.2 Imputacja braków danych
@@ -171,8 +170,48 @@ dane_czyste <- dane %>%
   
 ```
 
+```{r}
+# 1. Porównanie liczby wierszy (przed vs po i ile dokładnie usunięto)
+cat("Przed czyszczeniem:", nrow(dane), "\n")
+cat("Po czyszczeniu:    ", nrow(dane_czyste), "\n")
+cat("Usunięto łącznie:  ", nrow(dane) - nrow(dane_czyste), 
+    sprintf("(%.2f%%)\n", (nrow(dane) - nrow(dane_czyste)) / nrow(dane) * 100))
+
+# 2. Sprawdzenie, w których kolumnach zostały jeszcze jakiekolwiek NA
+colSums(is.na(dane_czyste))
+```
+```{r}
+cf_po <- confront(dane_czyste, rules, key = "Index")
+summary(cf_po)   # tabela z liczbą spełniających (passes) i niespełniających (fails = 0)
+barplot(cf_po)   # wykres słupkowy – powinien być cały zielony
+```
 
 
+```{r}
+odrzucone <- anti_join(dane, dane_czyste, by = "Index") 
+
+# Ile ich jest i jak wyglądają przykładowe odrzucone ogłoszenia:
+nrow(odrzucone)
+View(odrzucone) # otworzy tabelkę z samymi odrzuconymi autami w RStudio
+
+# Szybkie porównanie zmiennych liczbowych przed i po  ?
+summary(dane %>% dplyr::select(Price, Production_year, Mileage_km, Power_HP, Displacement_cm3))
+summary(dane_czyste %>% dplyr::select(Price, Production_year, Mileage_km, Power_HP, Displacement_cm3))
+
+```
 
 
+```{r}
+# Pełne podsumowanie wyczyszczonego zbioru (wszystkie kolumny: liczbowe i tekstowe/factor) ?
+skim(dane_czyste)
+
+# Albo tylko dla wybranych zmiennych liczbowych (przed vs po czyszczeniu):
+dane %>%
+  dplyr::select(Price, Production_year, Mileage_km, Power_HP, Displacement_cm3) %>%
+  skim()
+
+dane_czyste %>%
+  dplyr::select(Price, Production_year, Mileage_km, Power_HP, Displacement_cm3) %>%
+  skim()
+```
 
