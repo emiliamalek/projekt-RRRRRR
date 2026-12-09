@@ -220,13 +220,13 @@ dane_czyste %>%
 
 ## 3.1 
 
-- jak rozkładają się ceny samochodów w zależności od marki, rodzaju paliwa, rodzaju nadwozia, napędu, skrzyni biegów, koloru, kondycji (nowe vs używane), rocznika, przebiegu, mocy silnika i pojemności skokowej (wykresy pudełkowe porównujące rozkład cen w poszczególnych kategoriach, wykresy punktowe dla parametrów liczbowych)
+- jak rozkładają się ceny samochodów w zależności od marki, rodzaju paliwa, rodzaju nadwozia, napędu, skrzyni biegów, koloru, kondycji (nowe vs używane), rocznika, przebiegu, mocy silnika i pojemności skokowej (wykresy pudełkowe porównujące rozkład cen w poszczególnych kategoriach, wykresy punktowe dla parametrów liczbowych) -> geom_boxplot
 
-- jakie auta były najczęściej wystawiane na sprzedaż – najpopularniejsze marki i modele (poziome wykresy słupkowe TOP 10 lub TOP 15)
+- jakie auta były najczęściej wystawiane na sprzedaż – najpopularniejsze marki i modele (poziome wykresy słupkowe TOP 10 lub TOP 15) -> 
 
 - z tych samych modeli (najbardziej popularnych) porównać ceny i zmienne, które na nie wpływają, takie jak rocznik, przebieg, moc silnika, rodzaj paliwa i skrzynia biegów (wykresy pudełkowe oraz wykresy punktowe z liniami trendu dla poszczególnych modeli)
 
-- popatrzeć na auta zabytkowe i na to, jak przebieg wpływa na cenę (coś z super somochodami)
+- popatrzeć na auta zabytkowe i na to, jak przebieg wpływa na cenę (coś z super somochodami) (if.else z wiekiem)
 
 - krzywa utraty wartości samochodu w zależności od wieku i rocznika (wykres liniowy przedstawiający medianę ceny w zależności od wieku samochodu)
 
@@ -238,7 +238,48 @@ dane_czyste %>%
 
 - nasze wymaganie jest np. takie, że chcemy benzynę, 5 drzwi, automatyczną skrzynię biegów i określony przedział cenowy – jakie jest prawdopodobieństwo, że znajdziemy samochód spełniający wszystkie te kryteria? (wykres słupkowy pokazujący udział ofert spełniających i niespełniających wymagań)
 
-- które cechy samochodu są ze sobą najbardziej powiązane (macierz korelacji w formie heatmapy)
+
+```{r}
+modele <- dane_czyste %>%
+  count(Vehicle_brand, Vehicle_model) %>%
+  mutate(
+    Marka_model = paste(Vehicle_brand, Vehicle_model),
+    Udzial = n / nrow(dane_czyste) * 100
+  ) %>%
+  slice_max(n, n = 10, with_ties = FALSE) %>%
+  arrange(Udzial)
+
+ggplot(modele, aes(x = Udzial, y = reorder(Marka_model, Udzial),
+                   fill = Udzial)) +
+  geom_col(width = 0.75) +
+  geom_text(
+    aes(label = paste0(format(n, big.mark = " "), 
+                       " (", round(Udzial, 2), "%)")),
+    hjust = -0.1,
+    size = 3.8
+  ) +
+  scale_fill_gradient(
+    low = "#A6CEE3",
+    high = "#174A7E"
+  ) +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.25))
+  ) +
+  labs(
+    title = "10 najczęściej wystawianych modeli samochodów",
+    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
+    x = "Udział w ogólnej liczbie ogłoszeń (%)",
+    y = "Marka i model"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11)
+  )
+```
+
+
 
 
 
