@@ -240,6 +240,9 @@ dane_czyste %>%
 
 
 ```{r}
+library(dplyr)
+library(ggplot2)
+
 modele <- dane_czyste %>%
   count(Vehicle_brand, Vehicle_model) %>%
   mutate(
@@ -249,12 +252,14 @@ modele <- dane_czyste %>%
   slice_max(n, n = 10, with_ties = FALSE) %>%
   arrange(Udzial)
 
-ggplot(modele, aes(x = Udzial, y = reorder(Marka_model, Udzial),
-                   fill = Udzial)) +
+ggplot(modele, aes(
+  x = Udzial,
+  y = reorder(Marka_model, Udzial),
+  fill = Udzial
+)) +
   geom_col(width = 0.75) +
   geom_text(
-    aes(label = paste0(format(n, big.mark = " "), 
-                       " (", round(Udzial, 2), "%)")),
+    aes(label = format(n, big.mark = " ")),
     hjust = -0.1,
     size = 3.8
   ) +
@@ -263,7 +268,7 @@ ggplot(modele, aes(x = Udzial, y = reorder(Marka_model, Udzial),
     high = "#174A7E"
   ) +
   scale_x_continuous(
-    expand = expansion(mult = c(0, 0.25))
+    expand = expansion(mult = c(0, 0.2))
   ) +
   labs(
     title = "10 najczęściej wystawianych modeli samochodów",
@@ -279,7 +284,14 @@ ggplot(modele, aes(x = Udzial, y = reorder(Marka_model, Udzial),
   )
 ```
 
+```{r}
 
+
+```
+
+```{r}
+
+```
 
 
 
