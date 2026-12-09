@@ -285,7 +285,128 @@ ggplot(modele, aes(
 ```
 
 ```{r}
+library(dplyr)
+library(forcats)
+library(ggplot2)
 
+# Słownik tłumaczący najczęstsze kraje na język polski
+tlumacz_kraj <- function(kraj) {
+  case_when(
+    kraj == "Poland"         ~ "Polska",
+    kraj == "Unknown"        ~ "Nieznany",
+    kraj == "Germany"        ~ "Niemcy",
+    kraj == "France"         ~ "Francja",
+    kraj == "Belgium"        ~ "Belgia",
+    kraj == "USA"            ~ "USA",
+    kraj == "Netherlands"    ~ "Holandia",
+    kraj == "Italy"          ~ "Włochy",
+    kraj == "Switzerland"    ~ "Szwajcaria",
+    kraj == "Austria"        ~ "Austria",
+    kraj == "Great Britain"  ~ "Wielka Brytania",
+    kraj == "Sweden"         ~ "Szwecja",
+    kraj == "Denmark"        ~ "Dania",
+    kraj == "Czech Republic" ~ "Czechy",
+    kraj == "Canada"         ~ "Kanada",
+    kraj == "Norway"         ~ "Norwegia",
+    kraj == "Spain"          ~ "Hiszpania",
+    TRUE                     ~ kraj
+  )
+}
+
+# ==============================================================================
+# WYKRES 1: Udział poszczególnych krajów pochodzenia (styl jak w wykresie modeli)
+# ==============================================================================
+kraje <- dane_czyste %>%
+  mutate(
+    Kraj_pl = tlumacz_kraj(Origin_country),
+    # Kraje stanowiące mniej niż 0,3% łączymy w "Pozostałe kraje", żeby etykiety się nie nakładały
+    Kraj_grupa = fct_lump_prop(as.factor(Kraj_pl), prop = 0.003, other_level = "Pozostałe kraje")
+  ) %>%
+  count(Kraj_grupa) %>%
+  mutate(
+    Udzial = n / nrow(dane_czyste) * 100
+  ) %>%
+  arrange(Udzial)
+
+ggplot(kraje, aes(
+  x = Udzial,
+  y = reorder(Kraj_grupa, Udzial),
+  fill = Udzial
+)) +
+  geom_col(width = 0.75) +
+  geom_text(
+    aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
+    hjust = -0.1,
+    size = 3.8
+  ) +
+  scale_fill_gradient(
+    low = "#A6CEE3",
+    high = "#174A7E"
+  ) +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.25))
+  ) +
+  labs(
+    title = "Struktura ogłoszeń według kraju pochodzenia pojazdu",
+    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert (kraje < 0,3% połączono)",
+    x = "Udział w ogólnej liczbie ogłoszeń (%)",
+    y = "Kraj pochodzenia"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11)
+  )
+
+
+# ==============================================================================
+# WYKRES 2: Polska vs Inne kraje (import) vs Nieznany (ten sam styl i kolory)
+# ==============================================================================
+polska_vs_reszta <- dane_czyste %>%
+  mutate(
+    Pochodzenie = case_when(
+      Origin_country == "Poland"  ~ "Polska",
+      Origin_country == "Unknown" ~ "Nieznany",
+      TRUE                        ~ "Inne kraje (import)"
+    )
+  ) %>%
+  count(Pochodzenie) %>%
+  mutate(
+    Udzial = n / nrow(dane_czyste) * 100
+  ) %>%
+  arrange(Udzial)
+
+ggplot(polska_vs_reszta, aes(
+  x = Udzial,
+  y = reorder(Pochodzenie, Udzial),
+  fill = Udzial
+)) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
+    hjust = -0.1,
+    size = 3.8
+  ) +
+  scale_fill_gradient(
+    low = "#A6CEE3",
+    high = "#174A7E"
+  ) +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.25))
+  ) +
+  labs(
+    title = "Udział samochodów krajowych i sprowadzonych",
+    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
+    x = "Udział w ogólnej liczbie ogłoszeń (%)",
+    y = "Pochodzenie pojazdu"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11)
+  )
 
 ```
 
