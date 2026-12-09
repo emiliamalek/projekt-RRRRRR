@@ -219,18 +219,26 @@ dane_czyste %>%
 # 3. Wizualizacja danych
 
 ## 3.1 
-- jak rozkładają się ceny samochodów w zależności od marki, rodzaju paliwa, rodzaju nadwozia, napędu, skrzyni biegów, koloru, kondycji (nowe vs używane), rocznika, przebiegu, mocy silnika, pojemności skokowej
-- z tych samych modeli (najbardziej popularnych) porównać cene i zmiene, które wpływają na cenę
-- popatrzeć na auta zabytkowe i na to jak tam przebieg wpływa na cene (coś z super somochodami)
-- jakie auta były najczęściej wystawiane na sprzedaż 
-- krzywa utraty wartości
-- ceny aut z Polski vs sprowadzonych z innych państw
-- kolory w zależności od wieku roku produkcji
-- jak w kolejnych rocznikach zmienia się udział diesla/benzyny/elektryków/hybryd
-- nasze wymaganie jest takie, ze chcemy benzyne 5 drzwiową, jakie jest prawdopodobieństw, ze auto bd jakieś tam... (albo podobnie)
-- 
 
+- jak rozkładają się ceny samochodów w zależności od marki, rodzaju paliwa, rodzaju nadwozia, napędu, skrzyni biegów, koloru, kondycji (nowe vs używane), rocznika, przebiegu, mocy silnika i pojemności skokowej (wykresy pudełkowe porównujące rozkład cen w poszczególnych kategoriach, wykresy punktowe dla parametrów liczbowych)
 
+- jakie auta były najczęściej wystawiane na sprzedaż – najpopularniejsze marki i modele (poziome wykresy słupkowe TOP 10 lub TOP 15)
+
+- z tych samych modeli (najbardziej popularnych) porównać ceny i zmienne, które na nie wpływają, takie jak rocznik, przebieg, moc silnika, rodzaj paliwa i skrzynia biegów (wykresy pudełkowe oraz wykresy punktowe z liniami trendu dla poszczególnych modeli)
+
+- popatrzeć na auta zabytkowe i na to, jak przebieg wpływa na cenę (coś z super somochodami)
+
+- krzywa utraty wartości samochodu w zależności od wieku i rocznika (wykres liniowy przedstawiający medianę ceny w zależności od wieku samochodu)
+
+- ceny aut z Polski vs sprowadzonych z innych państw (wykres pudełkowy porównujący rozkład cen samochodów krajowych i importowanych)
+
+- kolory samochodów w zależności od roku produkcji (wykres skumulowany 100% pokazujący udział poszczególnych kolorów w kolejnych grupach rocznikowych)
+
+- jak w kolejnych rocznikach zmienia się udział diesla, benzyny, elektryków i hybryd (wykres skumulowany 100% przedstawiający strukturę rodzajów paliwa w poszczególnych grupach rocznikowych)
+
+- nasze wymaganie jest np. takie, że chcemy benzynę, 5 drzwi, automatyczną skrzynię biegów i określony przedział cenowy – jakie jest prawdopodobieństwo, że znajdziemy samochód spełniający wszystkie te kryteria? (wykres słupkowy pokazujący udział ofert spełniających i niespełniających wymagań)
+
+- które cechy samochodu są ze sobą najbardziej powiązane (macierz korelacji w formie heatmapy)
 
 
 
