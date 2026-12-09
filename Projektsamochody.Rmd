@@ -215,3 +215,25 @@ dane_czyste %>%
   skim()
 ```
 
+
+# 3. Wizualizacja danych
+
+## 3.1 
+- jak rozkładają się ceny samochodów w zależności od marki, rodzaju paliwa, rodzaju nadwozia, napędu, skrzyni biegów, koloru, kondycji (nowe vs używane), rocznika, przebiegu, mocy silnika, pojemności skokowej
+- z tych samych modeli (najbardziej popularnych) porównać cene i zmiene, które wpływają na cenę
+- popatrzeć na auta zabytkowe i na to jak tam przebieg wpływa na cene (coś z super somochodami)
+- jakie auta były najczęściej wystawiane na sprzedaż 
+- krzywa utraty wartości
+- ceny aut z Polski vs sprowadzonych z innych państw
+- kolory w zależności od wieku roku produkcji
+- jak w kolejnych rocznikach zmienia się udział diesla/benzyny/elektryków/hybryd
+- nasze wymaganie jest takie, ze chcemy benzyne 5 drzwiową, jakie jest prawdopodobieństw, ze auto bd jakieś tam... (albo podobnie)
+- 
+
+
+
+
+
+
+
+
