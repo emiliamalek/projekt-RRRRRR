@@ -772,6 +772,134 @@ Automat mocno podbija dopłatę za moc: W samochodach z automatyczną skrzynią 
 
 Różnice między autami miejskimi a SUV-ami: W segmencie aut miejskich oraz kompaktów z manualną skrzynią biegów niemal wszystkie ogłoszenia zamykają się poniżej 200 KM oraz kwoty 100 000 zł. W przypadku SUV-ów z automatyczną skrzynią sytuacja wygląda zupełnie inaczej, ponieważ oferta przesuwa się w stronę znacznie wyższych mocy (150–300 KM) i bez problemu sięga 350 000 zł.
 
+```{r}
+library(dplyr)
+library(ggplot2)
+
+dane_czyste %>%
+  filter(!is.na(Type), !is.na(Price), Price > 0) %>%
+  mutate(
+    Nadwozie_pl = case_when(
+      Type == "small_cars"    ~ "Małe auta",
+      Type == "city_cars"     ~ "Auta miejskie",
+      Type == "compact"       ~ "Kompakt",
+      Type == "sedan"         ~ "Sedan",
+      Type == "station_wagon" ~ "Kombi",
+      Type == "minivan"       ~ "Minivan",
+      Type == "SUV"           ~ "SUV",
+      Type == "coupe"         ~ "Coupe",
+      Type == "convertible"   ~ "Kabriolet",
+      TRUE                    ~ Type
+    )
+  ) %>%
+  ggplot(aes(
+    x = reorder(Nadwozie_pl, Price, FUN = median),
+    y = Price,
+    fill = reorder(Nadwozie_pl, Price, FUN = median)
+  )) +
+  geom_boxplot(
+    outlier.alpha = 0.08,
+    outlier.size = 0.8,
+    outlier.color = "#5B9BD5",
+    color = "#174A7E",
+    width = 0.65
+  ) +
+scale_y_log10(
+    labels = scales::label_number(big.mark = " "),
+    breaks = c(5000, 15000, 50000, 150000, 500000)
+  ) +
+  scale_fill_manual(
+    values = colorRampPalette(c("#DCEEF8", "#3182BD"))(9)
+  ) +
+  coord_flip() +
+  labs(
+    title = "Rozkład cen ofertowych według typu nadwozia",
+    subtitle = "Wykres pudełkowy w skali logarytmicznej (uporządkowany według mediany ceny)",
+    x = "Typ nadwozia",
+    y = "Cena ofertowa [PLN, skala log]"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    axis.text.y = element_text(face = "bold", size = 10)
+  )
+```
+Wykres porównuje typowe przedziały cenowe samochodów w zależności od rodzaju nadwozia, gdzie każdy prostokąt pokazuje przedział cenowy większości ofert, a pionowa kreska w środku oznacza środkową cenę rynkową dla danego segmentu. Zestawienie tworzy wyraźną drabinkę cenową od najtańszych małych aut oraz aut miejskich na dole (z typowymi cenami w okolicach 10 000–35 000 zł), przez segmenty rodzinne takie jak minivan, kompakt i kombi, aż po najdroższe coupe oraz SUV-y na samej górze, gdzie większość ogłoszeń mieści się znacznie wyżej, w przedziale od około 45 000 zł do ponad 150 000 zł.   
+Tak wyraźne przesunięcie cen między poszczególnymi nadwoziami potwierdza, że w dalszym modelu wyceny samochodu rodzaj karoserii jest kluczową cechą różnicującą wartość auta, zwłaszcza w połączeniu z mocą silnika.
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+dane_ceny <- dane_czyste %>%
+  filter(!is.na(Price), Price > 0) %>%
+  transmute(
+    `Cena surowa [PLN]` = Price,
+    `Logarytm naturalny ceny [ln(PLN)]` = log(Price)
+  ) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "Typ_skali",
+    values_to = "Wartosc"
+  ) %>%
+  mutate(
+    Typ_skali = factor(
+      Typ_skali,
+      levels = c("Cena surowa [PLN]", "Logarytm naturalny ceny [ln(PLN)]")
+    )
+  )
+
+# Obliczamy średnią i medianę dla obu rozkładów, żeby dodać pionowe linie pomocnicze
+statystyki_ceny <- dane_ceny %>%
+  group_by(Typ_skali) %>%
+  summarise(
+    Srednia = mean(Wartosc),
+    Mediana = median(Wartosc),
+    .groups = "drop"
+  )
+
+ggplot(dane_ceny, aes(x = Wartosc)) +
+  geom_histogram(bins = 50, fill = "#5B9BD5", color = "white", alpha = 0.85) +
+  geom_vline(
+    data = statystyki_ceny,
+    aes(xintercept = Mediana, linetype = "Mediana"),
+    color = "#174A7E",
+    linewidth = 1
+  ) +
+  geom_vline(
+    data = statystyki_ceny,
+    aes(xintercept = Srednia, linetype = "Średnia"),
+    color = "#D95F02",
+    linewidth = 1
+  ) +
+  facet_wrap(~ Typ_skali, scales = "free") +
+  scale_x_continuous(labels = scales::label_number(big.mark = " ")) +
+  scale_y_continuous(labels = scales::label_number(big.mark = " ")) +
+  scale_linetype_manual(
+    name = "Miary położenia:",
+    values = c("Mediana" = "solid", "Średnia" = "dashed")
+  ) +
+  labs(
+    title = "Rozkład cen ofertowych przed i po transformacji logarytmicznej",
+    subtitle = "Porównanie skośności surowej ceny w złotych oraz logarytmu naturalnego ceny",
+    x = NULL,
+    y = "Liczba ogłoszeń"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    strip.text = element_text(face = "bold", size = 11),
+    legend.position = "top"
+  )
+```
+Porównanie rozkładu cen przed i po zlogarytmowaniu pokazuje, dlaczego w dalszym modelowaniu warto prognozować logarytm ceny zamiast surowej kwoty w złotych. Na lewym panelu widać silną prawostronną asymetrię rynku, gdzie zdecydowana większość ogłoszeń skupia się w niskich przedziałach cenowych, a pojedyncze drogie pojazdy ciągną średnią znacznie powyżej mediany. Zastosowanie logarytmu naturalnego na prawym panelu eliminuje wpływ skrajnych obserwacji i nadaje rozkładowi symetryczny kształt zbliżony do rozkładu normalnego, w którym średnia i mediana niemal się pokrywają, co spełnia założenia klasycznej regresji liniowej i ułatwia interpretację wyników w ujęciu procentowym.
+
+
+
 #Jeśli zrobimy jakieś customowe wizualizacje to super. Jakieś przyciski i inne takie bajery do wizualizacji, ale to musi mieć sens i nie za dużo też bajerów. Najlepeiej na stronkach popatrzeć.
 #np. Plotly R Open Source Graphing Library
 
