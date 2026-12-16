@@ -284,6 +284,7 @@ ggplot(modele, aes(
   )
 ```
 
+Najczęściej wystawianym modelem na polskim rynku wtórnym jest Opel Astra (5 232 ogłoszenia, nieco ponad 2,5% wszystkich ofert), wyprzedzający Audi A4 (4 496) oraz BMW Serii 3 (4 480). Zestawienie pokazuje wyraźny podział popytu między popularne auta kompaktowe i rodzinne (Astra, Golf, Passat, Octavia, Focus, Mondeo) a modele klasy średniej i wyższej marek premium (Audi A4 i A6, BMW Serii 3 i 5), przy czym dziesięć najpopularniejszych modeli odpowiada łącznie za niemal 20% całej podaży na rynku.
 ```{r}
 library(dplyr)
 library(forcats)
@@ -309,13 +310,11 @@ tlumacz_kraj <- function(kraj) {
     kraj == "Canada"         ~ "Kanada",
     kraj == "Norway"         ~ "Norwegia",
     kraj == "Spain"          ~ "Hiszpania",
+    kraj == "United States"  ~ "USA",
     TRUE                     ~ kraj
   )
 }
 
-# ==============================================================================
-# WYKRES 1: Udział poszczególnych krajów pochodzenia (styl jak w wykresie modeli)
-# ==============================================================================
 kraje <- dane_czyste %>%
   mutate(
     Kraj_pl = tlumacz_kraj(Origin_country),
@@ -360,46 +359,35 @@ ggplot(kraje, aes(
   )
 
 
-# ==============================================================================
-# WYKRES 2: Polska vs Inne kraje (import) vs Nieznany (ten sam styl i kolory)
-# ==============================================================================
-polska_vs_reszta <- dane_czyste %>%
-  mutate(
-    Pochodzenie = case_when(
-      Origin_country == "Poland"  ~ "Polska",
-      Origin_country == "Unknown" ~ "Nieznany",
-      TRUE                        ~ "Inne kraje (import)"
-    )
-  ) %>%
-  count(Pochodzenie) %>%
-  mutate(
-    Udzial = n / nrow(dane_czyste) * 100
-  ) %>%
+```
+Największą grupę w zestawieniu stanowią ogłoszenia z nieokreślonym krajem pochodzenia (43,2%, czyli 87 955 pojazdów), co wynika z faktu, że sprzedający nie muszą obowiązkowo uzupełniać tej informacji w formularzu. Wśród pozostałych ofert nieznacznie przeważają auta sprowadzone z zagranicy (łącznie 29,7%) nad samochodami kupionymi jako nowe w Polsce (27,1%). Głównym kierunkiem importu są Niemcy, skąd pochodzi 18,6% wszystkich wystawionych pojazdów (ponad 62% aut o zadeklarowanym zagranicznym pochodzeniu), a kolejne miejsca z wyraźnie mniejszym udziałem zajmują Francja (2,3%), Stany Zjednoczone (2,0%) oraz Belgia (1,9%).
+
+
+```{r}
+marki <- dane_czyste %>%
+  count(Vehicle_brand) %>%
+  mutate(Udzial = n / nrow(dane_czyste) * 100) %>%
+  slice_max(n, n = 15, with_ties = FALSE) %>%
   arrange(Udzial)
 
-ggplot(polska_vs_reszta, aes(
+ggplot(marki, aes(
   x = Udzial,
-  y = reorder(Pochodzenie, Udzial),
+  y = reorder(Vehicle_brand, Udzial),
   fill = Udzial
 )) +
-  geom_col(width = 0.65) +
+  geom_col(width = 0.75) +
   geom_text(
     aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
     hjust = -0.1,
     size = 3.8
   ) +
-  scale_fill_gradient(
-    low = "#A6CEE3",
-    high = "#174A7E"
-  ) +
-  scale_x_continuous(
-    expand = expansion(mult = c(0, 0.25))
-  ) +
+  scale_fill_gradient(low = "#A6CEE3", high = "#174A7E") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
   labs(
-    title = "Udział samochodów krajowych i sprowadzonych",
+    title = "15 najczęściej wystawianych marek samochodów",
     subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
     x = "Udział w ogólnej liczbie ogłoszeń (%)",
-    y = "Pochodzenie pojazdu"
+    y = "Marka pojazdu"
   ) +
   theme_minimal() +
   theme(
@@ -407,15 +395,386 @@ ggplot(polska_vs_reszta, aes(
     plot.title = element_text(face = "bold", size = 15),
     axis.title = element_text(size = 11)
   )
-
 ```
+Zestawienie wyraźnie pokazuje silną dominację marek niemieckich na polskim rynku wtórnym – liderem jest Volkswagen (8,9% wszystkich ogłoszeń), a tuż za nim plasują się BMW (8,2%), Audi (8,0%), Opel (7,9%) oraz Ford (7,8%). Pięć najpopularniejszych marek odpowiada łącznie za ponad 40% całej analizowanej podaży, a obecność w ścisłej czołówce marek segmentu premium (BMW, Audi, Mercedes-Benz) potwierdza ich duże znaczenie wśród samochodów sprowadzanych z zagranicy.
 
 ```{r}
+dane_zabytki <- dane_czyste %>%
+  mutate(
+    Wiek = 2021 - Production_year,
+    Kategoria_wiekowa = ifelse(Wiek >= 30, "Auta zabytkowe (30+ lat)", "Auta współczesne (< 30 lat)")
+  )
 
+# Dla czytelności losujemy 6000 aut współczesnych i bierzemy WSZYSTKIE zabytki
+set.seed(123)
+probka_wykres <- bind_rows(
+  dane_zabytki %>% filter(Wiek >= 30),
+  dane_zabytki %>% filter(Wiek < 30) %>% slice_sample(n = 6000)
+)
+
+ggplot(probka_wykres, aes(x = Mileage_km, y = Price)) +
+  geom_point(alpha = 0.25, color = "#5B9BD5") +
+  geom_smooth(method = "lm", color = "#174A7E", linewidth = 1.2) +
+  facet_wrap(~ Kategoria_wiekowa, scales = "free_x") +
+  scale_y_log10(labels = scales::label_number(big.mark = " ")) +
+  scale_x_continuous(labels = scales::label_number(big.mark = " ")) +
+  labs(
+    title = "Wpływ przebiegu na cenę: auta zabytkowe vs współczesne",
+    subtitle = "Skala logarytmiczna ceny wraz z linią trendu (regresja liniowa)",
+    x = "Przebieg [km]",
+    y = "Cena ofertowa [PLN, skala log]"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    strip.text = element_text(face = "bold", size = 11)
+  )
+```
+Wykres potwierdza, że przebieg oddziałuje na cenę inaczej w zależności od wieku pojazdu. W przypadku aut współczesnych (< 30 lat) linia trendu opada bardzo stromo – wyższy przebieg wyraźnie i systematycznie obniża wartość samochodu. W segmencie aut zabytkowych (30+ lat) nachylenie linii jest znacznie łagodniejsze, a rozrzut cen przy małych przebiegach bardzo szeroki, ponieważ o wycenie decyduje przede wszystkim unikatowość modelu i stan zachowania, a nie stan licznika.
+
+```{r}
+library(dplyr)
+library(stringr)
+library(ggplot2)
+library(sf)
+library(geodata)
+
+dane_mapa <- dane_czyste %>%
+  mutate(
+    loc_lower = str_to_lower(Offer_location),
+    kod_2cyfry = str_extract(Offer_location, "\\b\\d{2}(?=-\\d{3})"),
+    Wojewodztwo = case_when(
+      # NAJPIERW dłuższe nazwy zawierające w sobie krótsze!
+      str_detect(loc_lower, "wielkopolskie")       ~ "wielkopolskie",
+      str_detect(loc_lower, "zachodniopomorskie")  ~ "zachodniopomorskie",
+      str_detect(loc_lower, "kujawsko-pomorskie")  ~ "kujawsko-pomorskie",
+      str_detect(loc_lower, "warmińsko-mazurskie") ~ "warmińsko-mazurskie",
+      # DOPIERO POTEM pozostałe województwa
+      str_detect(loc_lower, "dolnośląskie")        ~ "dolnośląskie",
+      str_detect(loc_lower, "lubelskie")           ~ "lubelskie",
+      str_detect(loc_lower, "lubuskie")            ~ "lubuskie",
+      str_detect(loc_lower, "łódzkie")             ~ "łódzkie",
+      str_detect(loc_lower, "małopolskie")         ~ "małopolskie",
+      str_detect(loc_lower, "mazowieckie")         ~ "mazowieckie",
+      str_detect(loc_lower, "opolskie")            ~ "opolskie",
+      str_detect(loc_lower, "podkarpackie")        ~ "podkarpackie",
+      str_detect(loc_lower, "podlaskie")           ~ "podlaskie",
+      str_detect(loc_lower, "pomorskie")           ~ "pomorskie",
+      str_detect(loc_lower, "śląskie")             ~ "śląskie",
+      str_detect(loc_lower, "świętokrzyskie")      ~ "świętokrzyskie",
+      # Uzupełnienie z kodu pocztowego
+      kod_2cyfry %in% sprintf("%02d", 0:9)         ~ "mazowieckie",
+      kod_2cyfry %in% sprintf("%02d", 10:14)       ~ "warmińsko-mazurskie",
+      kod_2cyfry %in% sprintf("%02d", 15:19)       ~ "podlaskie",
+      kod_2cyfry %in% sprintf("%02d", 20:24)       ~ "lubelskie",
+      kod_2cyfry %in% sprintf("%02d", 25:29)       ~ "świętokrzyskie",
+      kod_2cyfry %in% sprintf("%02d", 30:34)       ~ "małopolskie",
+      kod_2cyfry %in% sprintf("%02d", 35:39)       ~ "podkarpackie",
+      kod_2cyfry %in% sprintf("%02d", 40:44)       ~ "śląskie",
+      kod_2cyfry %in% sprintf("%02d", 45:49)       ~ "opolskie",
+      kod_2cyfry %in% sprintf("%02d", 50:59)       ~ "dolnośląskie",
+      kod_2cyfry %in% sprintf("%02d", 60:64)       ~ "wielkopolskie",
+      kod_2cyfry %in% sprintf("%02d", 65:69)       ~ "lubuskie",
+      kod_2cyfry %in% sprintf("%02d", 70:78)       ~ "zachodniopomorskie",
+      kod_2cyfry %in% sprintf("%02d", 80:84)       ~ "pomorskie",
+      kod_2cyfry %in% sprintf("%02d", 85:89)       ~ "kujawsko-pomorskie",
+      kod_2cyfry %in% sprintf("%02d", 90:99)       ~ "łódzkie",
+      TRUE                                         ~ NA_character_
+    )
+  )
+
+stat_woj <- dane_mapa %>%
+  filter(!is.na(Wojewodztwo)) %>%
+  group_by(Wojewodztwo) %>%
+  summarise(
+    Liczba_ofert = n(),
+    Udzial = n() / nrow(dane_czyste) * 100,
+    Mediana_ceny = median(Price),
+    .groups = "drop"
+  )
+
+# st_transform(2180) przelicza na polski układ metryczny PUWG 1992 — znika warning!
+polska_woj <- gadm(country = "POL", level = 1, path = tempdir()) %>%
+  st_as_sf() %>%
+  st_transform(2180) %>%
+  mutate(Wojewodztwo = str_to_lower(NAME_1)) %>%
+  left_join(stat_woj, by = "Wojewodztwo")
+
+ggplot(polska_woj) +
+  geom_sf(aes(fill = Udzial), color = "white", linewidth = 0.6) +
+  geom_sf_text(
+    aes(label = paste0(str_to_title(Wojewodztwo), "\n", round(Udzial, 1), "%")),
+    size = 3,
+    color = "black"
+  ) +
+  scale_fill_gradient(
+    low = "#DCEEF8",
+    high = "#174A7E",
+    name = "Udział ofert (%)"
+  ) +
+  labs(
+    title = "Rozkład geograficzny ogłoszeń według województw",
+    subtitle = "Udział procentowy ofert sprzedaży samochodów w poszczególnych regionach Polski"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, hjust = 0.5, margin = margin(b = 10)),
+    legend.position = "right"
+  )
+```
+Rozkład terytorialny ogłoszeń odzwierciedla potencjał demograficzny i gospodarczy poszczególnych regionów Polski. Zdecydowanie największa podaż samochodów koncentruje się w województwach mazowieckim (18,3%), śląskim (13,6%) oraz wielkopolskim (12,8%), które łącznie odpowiadają za niemal 45% wszystkich ofert w kraju, podczas gdy najmniejszy udział w rynku mają regiony o mniejszej liczbie ludności, takie jak województwo opolskie (1,8%) czy podlaskie (2,1%).
+
+
+
+```{r}
+dane_czyste %>%
+  mutate(
+    Wiek = 2021 - Production_year,
+    Skrzynia_pl = ifelse(Transmission == "Automatic", "Automatyczna", "Manualna")
+  ) %>%
+  filter(Wiek <= 25) %>%
+  group_by(Wiek, Skrzynia_pl) %>%
+  summarise(Mediana_ceny = median(Price), .groups = "drop") %>%
+  ggplot(aes(x = Wiek, y = Mediana_ceny, color = Skrzynia_pl)) +
+  geom_line(linewidth = 1.3) +
+  geom_point(size = 2) +
+  scale_y_continuous(labels = scales::label_number(big.mark = " ")) +
+  scale_color_manual(values = c("Automatyczna" = "#174A7E", "Manualna" = "#7FB3D5")) +
+  labs(
+    title = "Krzywa utraty wartości samochodu",
+    subtitle = "Mediana ceny ofertowej w zależności od wieku pojazdu i skrzyni biegów (pojazdy do 25 lat)",
+    x = "Wiek samochodu [lata]",
+    y = "Mediana ceny [PLN]",
+    color = "Skrzynia biegów"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    legend.position = "top"
+  )
 ```
 
+Wykres pokazuje wyraźnie nieliniowy przebieg utraty wartości pojazdów w czasie. Najsilniejszy spadek cen następuje w pierwszych pięciu latach eksploatacji, po czym krzywe stopniowo się wypłaszczają. Samochody z automatyczną skrzynią biegów startują ze znacznie wyższego poziomu cenowego (ok. 180 tys. zł wobec ok. 85 tys. zł dla aut z manualną skrzynią w autach nowych), ponieważ automat występuje częściej w autach wyższej klasy i z bogatszym wyposażeniem. Wraz z wiekiem różnica kwotowa między obiema grupami systematycznie maleje, a po około 15 latach ceny stabilizują się na niskim poziomie poniżej 25 tys. zł (z lekkim odbiciem po 20. roku życia, wynikającym z pojawiania się na rynku starszych aut klasy wyższej i youngtimerów).
 
-wedudjewi
+```{r}
+library(dplyr)
+library(tidyr)
+library(plotly)
 
+dane_anim <- dane_czyste %>%
+  filter(Production_year >= 2000) %>%
+  mutate(
+    fuel_low = tolower(trimws(as.character(Fuel_type))),
+    Paliwo_pl = case_when(
+      fuel_low %in% c("gasoline", "petrol", "benzyna")           ~ "Benzyna",
+      fuel_low %in% c("diesel")                                  ~ "Diesel",
+      fuel_low %in% c("gasoline + lpg", "lpg", "benzyna + lpg")  ~ "Benzyna + LPG",
+      fuel_low %in% c("hybrid", "hybryda")                       ~ "Hybryda",
+      fuel_low %in% c("electric", "elektryczny")                 ~ "Elektryczny",
+      fuel_low %in% c("gasoline + cng", "cng", "benzyna + cng")  ~ "Benzyna + CNG",
+      TRUE                                                       ~ "Inne"
+    )
+  ) %>%
+  filter(Paliwo_pl != "Inne") %>%
+  group_by(Production_year, Paliwo_pl) %>%
+  summarise(
+    Liczba_ofert = n(),
+    Mediana_ceny = median(Price, na.rm = TRUE),
+    Srednia_moc  = round(mean(Power_HP, na.rm = TRUE), 0),
+    .groups = "drop"
+  ) %>%
+  group_by(Production_year) %>%
+  mutate(Udzial_rok = round(Liczba_ofert / sum(Liczba_ofert) * 100, 1)) %>%
+  ungroup() %>%
+  mutate(
+    Paliwo_pl = factor(
+      Paliwo_pl,
+      levels = c("Benzyna", "Diesel", "Benzyna + LPG", "Hybryda", "Elektryczny", "Benzyna + CNG")
+    )
+  ) %>%
+  complete(
+    Production_year,
+    Paliwo_pl,
+    fill = list(Liczba_ofert = 0, Mediana_ceny = -100000, Srednia_moc = 100, Udzial_rok = 0)
+  )
 
+plot_ly(
+  data = dane_anim,
+  x = ~Srednia_moc,
+  y = ~Mediana_ceny,
+  color = ~Paliwo_pl,
+  colors = c(
+    "Benzyna"       = "#174A7E",
+    "Diesel"        = "#5B9BD5",
+    "Benzyna + LPG" = "#A6CEE3",
+    "Hybryda"       = "#2E8B57",
+    "Elektryczny"   = "#F4A261",
+    "Benzyna + CNG" = "#8E6C8A"
+  ),
+  frame = ~Production_year,
+  ids = ~Paliwo_pl,
+  type = "scatter",
+  mode = "markers",
+  marker = list(
+    size = 22, # wszystkie kropki mają dokładnie tę samą, dużą wielkość
+    opacity = 0.9,
+    line = list(width = 1.5, color = "white")
+  ),
+  text = ~ifelse(
+    Liczba_ofert == 0,
+    "",
+    paste0(
+      "<b>", Paliwo_pl, " (", Production_year, ")</b><br>",
+      "Mediana ceny: ", format(Mediana_ceny, big.mark = " "), " zł<br>",
+      "Średnia moc: ", Srednia_moc, " KM<br>",
+      "Udział w tym roczniku: ", Udzial_rok, "%<br>",
+      "Liczba ogłoszeń: ", format(Liczba_ofert, big.mark = " ")
+    )
+  ),
+  hoverinfo = "text"
+) %>%
+  layout(
+    title = list(
+      text = "<b>Ewolucja rynku motoryzacyjnego (2000–2021)</b><br><sup>Cena i moc silnika według rodzaju paliwa w kolejnych rocznikach (naciśnij Play)</sup>"
+    ),
+    xaxis = list(title = "Średnia moc silnika [KM]", range = c(70, 270)),
+    yaxis = list(title = "Mediana ceny ofertowej [PLN]", range = c(0, 240000)),
+    legend = list(title = list(text = "<b>Rodzaj paliwa</b>")),
+    margin = list(t = 80)
+  ) %>%
+  animation_opts(
+    frame = 700,
+    transition = 500,
+    redraw = FALSE
+  ) %>%
+  animation_slider(
+    currentvalue = list(prefix = "Rok produkcji: ", font = list(size = 14, color = "#174A7E"))
+  )
+```
 
+wykres pokazuje, jak zmieniała się oferta samochodów w Polsce w latach 2000–2021 pod względem średniej mocy silnika oraz ceny w zależności od rodzaju napędu. Po przesuwaniu suwaka w czasie widać trzy wyraźne etapy rozwoju rynku:
+
+Lata 2000–2010 to dominacja klasycznych napędów o zbliżonych parametrach: W starszych rocznikach wszystkie dostępne punkty skupiają się nisko i blisko siebie, w okolicach 120–150 KM. Auta z instalacją LPG mają nieco wyższą średnią moc od zwykłej benzyny, ponieważ gaz montowano częściej w większych silnikach, natomiast napędy hybrydowe dopiero pojawiają się na rynku jako niszowe, słabsze konstrukcje.
+
+Wyraźny skok cen i mocy w nowszych rocznikach: Wraz z przesuwaniem się w stronę lat 2015–2021 punkty zaczynają rozchodzić się w górę i w prawo. W młodszych autach diesle utrzymują wyraźnie wyższą średnią moc niż benzyna, ponieważ w nowszych generacjach silniki wysokoprężne trafiają głównie do większych i droższych modeli, podczas gdy w małych autach miejskich króluje benzyna.
+
+Przemiana aut hybrydowych i wejście elektryków: Napęd hybrydowy przechodzi na wykresie największą drogę, od pojedynczych, tanich aut miejskich o niskiej mocy w połowie lat 2000 do nowoczesnych, mocnych i drogich modeli klasy średniej i SUV w ostatnich latach. W końcowych rocznikach dołączają do nich samochody w pełni elektryczne, które od razu plasują się w najwyższych przedziałach mocy oraz ceny.
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+top4_modele <- c("Opel Astra", "Audi A4", "BMW Seria 3", "Volkswagen Golf")
+
+dane_czyste %>%
+  mutate(
+    Marka_model = paste(Vehicle_brand, Vehicle_model),
+    Skrzynia_pl = ifelse(Transmission == "Automatic", "Automat", "Manual"),
+    Paliwo_pl = case_when(
+      Fuel_type == "Gasoline" ~ "Benzyna",
+      Fuel_type == "Diesel"   ~ "Diesel",
+      TRUE                    ~ NA_character_
+    )
+  ) %>%
+  filter(
+    Marka_model %in% top4_modele,
+    !is.na(Paliwo_pl),
+    !is.na(Skrzynia_pl),
+    Price <= 200000
+  ) %>%
+  ggplot(aes(x = Price, fill = Paliwo_pl, color = Paliwo_pl)) +
+  geom_density(alpha = 0.45, linewidth = 0.8) +
+  facet_grid(Marka_model ~ Skrzynia_pl, scales = "free_y") +
+  scale_x_continuous(labels = scales::label_number(big.mark = " ")) +
+  scale_fill_manual(values = c("Benzyna" = "#174A7E", "Diesel" = "#5B9BD5")) +
+  scale_color_manual(values = c("Benzyna" = "#174A7E", "Diesel" = "#5B9BD5")) +
+  labs(
+    title = "Rozkład gęstości cen najpopularniejszych modeli",
+    subtitle = "Porównanie według modelu, skrzyni biegów oraz rodzaju paliwa (oferty do 200 tys. zł)",
+    x = "Cena ofertowa [PLN]",
+    y = "Gęstość rozkładu",
+    fill = "Rodzaj paliwa",
+    color = "Rodzaj paliwa"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    strip.text.x = element_text(face = "bold", size = 11),
+    strip.text.y = element_text(face = "bold", size = 10, angle = 0, hjust = 0),
+    panel.spacing = unit(1, "lines"),
+    legend.position = "top"
+  )
+```
+
+Zestawienie rozkładów cen czterech najpopularniejszych modeli pokazuje trzy wyraźne zależności na polskim rynku wtórnym:
+
+Rodzaj skrzyni biegów a przedział cenowy: Egzemplarze z manualną skrzynią biegów skupiają się w wąskim, niskim przedziale od 15 000 do 35 000 zł, co wynika z dużego udziału starszych i tańszych roczników. W przypadku aut z automatem krzywe są mocno rozciągnięte w stronę wyższych kwot, między 70 000 a 180 000 zł, ponieważ takie przekładnie częściej trafiają do młodszych pojazdów i wyższych wersji wyposażenia.
+
+Podział pokoleniowy w autach kompaktowych: Dla Opla Astry oraz Volkswagena Golfa z automatyczną skrzynią biegów rozkład cen wersji benzynowych ma dwa wyraźne szczyty, pierwszy przy 20 000–30 000 zł, a drugi znacznie wyżej, przy około 70 000 zł dla Astry oraz 110 000–120 000 zł dla Golfa. Widać tu wyraźne przesunięcie rynkowe, ponieważ starsze roczniki kompaktów sprzedawano głównie z silnikami diesla, podczas gdy w nowszych generacjach dominują już jednostki benzynowe.
+
+Różnice między autami kompaktowymi a klasą średnią premium: W Audi A4 i BMW Serii 3 z automatyczną skrzynią biegów oferty rozkładają się równomiernie w całym przedziale aż do 200 000 zł. W przypadku Opla Astry i Volkswagena Golfa podaż kończy się znacznie wcześniej, w okolicach 100 000–130 000 zł.
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+wybrane_nadwozia <- c("city_cars", "compact", "station_wagon", "SUV")
+
+dane_czyste %>%
+  filter(
+    Type %in% wybrane_nadwozia,
+    !is.na(Power_HP),
+    !is.na(Price),
+    !is.na(Transmission),
+    Power_HP >= 50, Power_HP <= 450,
+    Price <= 350000
+  ) %>%
+  mutate(
+    Nadwozie_pl = case_when(
+      Type == "city_cars"     ~ "Auta miejskie",
+      Type == "compact"       ~ "Kompakt",
+      Type == "station_wagon" ~ "Kombi",
+      Type == "SUV"           ~ "SUV"
+    ),
+    Nadwozie_pl = factor(Nadwozie_pl, levels = c("Auta miejskie", "Kompakt", "Kombi", "SUV")),
+    Skrzynia_pl = ifelse(Transmission == "Automatic", "Automat", "Manual")
+  ) %>%
+  ggplot(aes(x = Power_HP, y = Price)) +
+  geom_point(alpha = 0.08, color = "#5B9BD5", size = 0.9) +
+  geom_smooth(method = "lm", color = "#174A7E", linewidth = 1.1, se = FALSE) +
+  facet_grid(Nadwozie_pl ~ Skrzynia_pl, scales = "free") +
+  scale_x_continuous(labels = scales::label_number(big.mark = " ")) +
+  scale_y_continuous(labels = scales::label_number(big.mark = " ")) +
+  labs(
+    title = "Zależność ceny od mocy silnika w różnych segmentach",
+    subtitle = "Siatka wykresów rozrzutu z linią trendu według typu nadwozia i skrzyni biegów",
+    x = "Moc silnika [KM]",
+    y = "Cena ofertowa [PLN]"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    strip.text.x = element_text(face = "bold", size = 11),
+    strip.text.y = element_text(face = "bold", size = 10, angle = 0, hjust = 0),
+    panel.spacing = unit(1, "lines")
+  )
+```
+Wykres sprawdza, jak bardzo rośnie cena samochodu, gdy wybieramy mocniejszy silnik, i pokazuje, że na rynku wtórnym nie ma jednej uniwersalnej dopłaty za każdy dodatkowy koń mechaniczny. Wpływ mocy na cenę zależy bezpośrednio od rodzaju nadwozia oraz skrzyni biegów:
+
+Automat mocno podbija dopłatę za moc: W samochodach z automatyczną skrzynią biegów (lewa kolumna) linie trendu wznoszą się znacznie ostrzej niż przy skrzyni manualnej (prawa kolumna). Oznacza to, że przy automacie każdy dodatkowy koń mechaniczny wyraźnie podnosi cenę, ponieważ mocniejsze wersje z taką przekładnią to zazwyczaj młodsze i bogato wyposażone egzemplarze. Z kolei przy skrzyni manualnej linia jest znacznie bardziej płaska, gdyż mocne auta z manualem to często starsze roczniki, których cena nie rośnie już tak gwałtownie wraz z mocą.
+
+Różnice między autami miejskimi a SUV-ami: W segmencie aut miejskich oraz kompaktów z manualną skrzynią biegów niemal wszystkie ogłoszenia zamykają się poniżej 200 KM oraz kwoty 100 000 zł. W przypadku SUV-ów z automatyczną skrzynią sytuacja wygląda zupełnie inaczej, ponieważ oferta przesuwa się w stronę znacznie wyższych mocy (150–300 KM) i bez problemu sięga 350 000 zł.
+
+#Jeśli zrobimy jakieś customowe wizualizacje to super. Jakieś przyciski i inne takie bajery do wizualizacji, ale to musi mieć sens i nie za dużo też bajerów. Najlepeiej na stronkach popatrzeć.
+#np. Plotly R Open Source Graphing Library
+
+#Jeśli chodzi o podpisy pod wykresami to mają być "ludzkie" - nie mają brzmieć jak ai (szok).
+
+#Można jakiś dashboard zrobić ale to dużo roboty i wystarczą jakieś suwaczki itp.
