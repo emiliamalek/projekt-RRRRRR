@@ -238,201 +238,6 @@ dane_czyste %>%
 
 - nasze wymaganie jest np. takie, że chcemy benzynę, 5 drzwi, automatyczną skrzynię biegów i określony przedział cenowy – jakie jest prawdopodobieństwo, że znajdziemy samochód spełniający wszystkie te kryteria? (wykres słupkowy pokazujący udział ofert spełniających i niespełniających wymagań)
 
-
-```{r}
-library(dplyr)
-library(ggplot2)
-
-modele <- dane_czyste %>%
-  count(Vehicle_brand, Vehicle_model) %>%
-  mutate(
-    Marka_model = paste(Vehicle_brand, Vehicle_model),
-    Udzial = n / nrow(dane_czyste) * 100
-  ) %>%
-  slice_max(n, n = 10, with_ties = FALSE) %>%
-  arrange(Udzial)
-
-ggplot(modele, aes(
-  x = Udzial,
-  y = reorder(Marka_model, Udzial),
-  fill = Udzial
-)) +
-  geom_col(width = 0.75) +
-  geom_text(
-    aes(label = format(n, big.mark = " ")),
-    hjust = -0.1,
-    size = 3.8
-  ) +
-  scale_fill_gradient(
-    low = "#A6CEE3",
-    high = "#174A7E"
-  ) +
-  scale_x_continuous(
-    expand = expansion(mult = c(0, 0.2))
-  ) +
-  labs(
-    title = "10 najczęściej wystawianych modeli samochodów",
-    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
-    x = "Udział w ogólnej liczbie ogłoszeń (%)",
-    y = "Marka i model"
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "none",
-    plot.title = element_text(face = "bold", size = 15),
-    axis.title = element_text(size = 11)
-  )
-```
-
-Najczęściej wystawianym modelem na polskim rynku wtórnym jest Opel Astra (5 232 ogłoszenia, nieco ponad 2,5% wszystkich ofert), wyprzedzający Audi A4 (4 496) oraz BMW Serii 3 (4 480). Zestawienie pokazuje wyraźny podział popytu między popularne auta kompaktowe i rodzinne (Astra, Golf, Passat, Octavia, Focus, Mondeo) a modele klasy średniej i wyższej marek premium (Audi A4 i A6, BMW Serii 3 i 5), przy czym dziesięć najpopularniejszych modeli odpowiada łącznie za niemal 20% całej podaży na rynku.
-```{r}
-library(dplyr)
-library(forcats)
-library(ggplot2)
-
-# Słownik tłumaczący najczęstsze kraje na język polski
-tlumacz_kraj <- function(kraj) {
-  case_when(
-    kraj == "Poland"         ~ "Polska",
-    kraj == "Unknown"        ~ "Nieznany",
-    kraj == "Germany"        ~ "Niemcy",
-    kraj == "France"         ~ "Francja",
-    kraj == "Belgium"        ~ "Belgia",
-    kraj == "USA"            ~ "USA",
-    kraj == "Netherlands"    ~ "Holandia",
-    kraj == "Italy"          ~ "Włochy",
-    kraj == "Switzerland"    ~ "Szwajcaria",
-    kraj == "Austria"        ~ "Austria",
-    kraj == "Great Britain"  ~ "Wielka Brytania",
-    kraj == "Sweden"         ~ "Szwecja",
-    kraj == "Denmark"        ~ "Dania",
-    kraj == "Czech Republic" ~ "Czechy",
-    kraj == "Canada"         ~ "Kanada",
-    kraj == "Norway"         ~ "Norwegia",
-    kraj == "Spain"          ~ "Hiszpania",
-    kraj == "United States"  ~ "USA",
-    TRUE                     ~ kraj
-  )
-}
-
-kraje <- dane_czyste %>%
-  mutate(
-    Kraj_pl = tlumacz_kraj(Origin_country),
-    # Kraje stanowiące mniej niż 0,3% łączymy w "Pozostałe kraje", żeby etykiety się nie nakładały
-    Kraj_grupa = fct_lump_prop(as.factor(Kraj_pl), prop = 0.003, other_level = "Pozostałe kraje")
-  ) %>%
-  count(Kraj_grupa) %>%
-  mutate(
-    Udzial = n / nrow(dane_czyste) * 100
-  ) %>%
-  arrange(Udzial)
-
-ggplot(kraje, aes(
-  x = Udzial,
-  y = reorder(Kraj_grupa, Udzial),
-  fill = Udzial
-)) +
-  geom_col(width = 0.75) +
-  geom_text(
-    aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
-    hjust = -0.1,
-    size = 3.8
-  ) +
-  scale_fill_gradient(
-    low = "#A6CEE3",
-    high = "#174A7E"
-  ) +
-  scale_x_continuous(
-    expand = expansion(mult = c(0, 0.25))
-  ) +
-  labs(
-    title = "Struktura ogłoszeń według kraju pochodzenia pojazdu",
-    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert (kraje < 0,3% połączono)",
-    x = "Udział w ogólnej liczbie ogłoszeń (%)",
-    y = "Kraj pochodzenia"
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "none",
-    plot.title = element_text(face = "bold", size = 15),
-    axis.title = element_text(size = 11)
-  )
-
-
-```
-Największą grupę w zestawieniu stanowią ogłoszenia z nieokreślonym krajem pochodzenia (43,2%, czyli 87 955 pojazdów), co wynika z faktu, że sprzedający nie muszą obowiązkowo uzupełniać tej informacji w formularzu. Wśród pozostałych ofert nieznacznie przeważają auta sprowadzone z zagranicy (łącznie 29,7%) nad samochodami kupionymi jako nowe w Polsce (27,1%). Głównym kierunkiem importu są Niemcy, skąd pochodzi 18,6% wszystkich wystawionych pojazdów (ponad 62% aut o zadeklarowanym zagranicznym pochodzeniu), a kolejne miejsca z wyraźnie mniejszym udziałem zajmują Francja (2,3%), Stany Zjednoczone (2,0%) oraz Belgia (1,9%).
-
-
-```{r}
-marki <- dane_czyste %>%
-  count(Vehicle_brand) %>%
-  mutate(Udzial = n / nrow(dane_czyste) * 100) %>%
-  slice_max(n, n = 15, with_ties = FALSE) %>%
-  arrange(Udzial)
-
-ggplot(marki, aes(
-  x = Udzial,
-  y = reorder(Vehicle_brand, Udzial),
-  fill = Udzial
-)) +
-  geom_col(width = 0.75) +
-  geom_text(
-    aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
-    hjust = -0.1,
-    size = 3.8
-  ) +
-  scale_fill_gradient(low = "#A6CEE3", high = "#174A7E") +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
-  labs(
-    title = "15 najczęściej wystawianych marek samochodów",
-    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
-    x = "Udział w ogólnej liczbie ogłoszeń (%)",
-    y = "Marka pojazdu"
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "none",
-    plot.title = element_text(face = "bold", size = 15),
-    axis.title = element_text(size = 11)
-  )
-```
-Zestawienie wyraźnie pokazuje silną dominację marek niemieckich na polskim rynku wtórnym – liderem jest Volkswagen (8,9% wszystkich ogłoszeń), a tuż za nim plasują się BMW (8,2%), Audi (8,0%), Opel (7,9%) oraz Ford (7,8%). Pięć najpopularniejszych marek odpowiada łącznie za ponad 40% całej analizowanej podaży, a obecność w ścisłej czołówce marek segmentu premium (BMW, Audi, Mercedes-Benz) potwierdza ich duże znaczenie wśród samochodów sprowadzanych z zagranicy.
-
-```{r}
-dane_zabytki <- dane_czyste %>%
-  mutate(
-    Wiek = 2021 - Production_year,
-    Kategoria_wiekowa = ifelse(Wiek >= 30, "Auta zabytkowe (30+ lat)", "Auta współczesne (< 30 lat)")
-  )
-
-# Dla czytelności losujemy 6000 aut współczesnych i bierzemy WSZYSTKIE zabytki
-set.seed(123)
-probka_wykres <- bind_rows(
-  dane_zabytki %>% filter(Wiek >= 30),
-  dane_zabytki %>% filter(Wiek < 30) %>% slice_sample(n = 6000)
-)
-
-ggplot(probka_wykres, aes(x = Mileage_km, y = Price)) +
-  geom_point(alpha = 0.25, color = "#5B9BD5") +
-  geom_smooth(method = "lm", color = "#174A7E", linewidth = 1.2) +
-  facet_wrap(~ Kategoria_wiekowa, scales = "free_x") +
-  scale_y_log10(labels = scales::label_number(big.mark = " ")) +
-  scale_x_continuous(labels = scales::label_number(big.mark = " ")) +
-  labs(
-    title = "Wpływ przebiegu na cenę: auta zabytkowe vs współczesne",
-    subtitle = "Skala logarytmiczna ceny wraz z linią trendu (regresja liniowa)",
-    x = "Przebieg [km]",
-    y = "Cena ofertowa [PLN, skala log]"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(face = "bold", size = 15),
-    axis.title = element_text(size = 11),
-    strip.text = element_text(face = "bold", size = 11)
-  )
-```
-Wykres potwierdza, że przebieg oddziałuje na cenę inaczej w zależności od wieku pojazdu. W przypadku aut współczesnych (< 30 lat) linia trendu opada bardzo stromo – wyższy przebieg wyraźnie i systematycznie obniża wartość samochodu. W segmencie aut zabytkowych (30+ lat) nachylenie linii jest znacznie łagodniejsze, a rozrzut cen przy małych przebiegach bardzo szeroki, ponieważ o wycenie decyduje przede wszystkim unikatowość modelu i stan zachowania, a nie stan licznika.
-
 ```{r}
 library(dplyr)
 library(stringr)
@@ -525,6 +330,204 @@ ggplot(polska_woj) +
   )
 ```
 Rozkład terytorialny ogłoszeń odzwierciedla potencjał demograficzny i gospodarczy poszczególnych regionów Polski. Zdecydowanie największa podaż samochodów koncentruje się w województwach mazowieckim (18,3%), śląskim (13,6%) oraz wielkopolskim (12,8%), które łącznie odpowiadają za niemal 45% wszystkich ofert w kraju, podczas gdy najmniejszy udział w rynku mają regiony o mniejszej liczbie ludności, takie jak województwo opolskie (1,8%) czy podlaskie (2,1%).
+
+```{r}
+library(dplyr)
+library(forcats)
+library(ggplot2)
+
+# Słownik tłumaczący najczęstsze kraje na język polski
+tlumacz_kraj <- function(kraj) {
+  case_when(
+    kraj == "Poland"         ~ "Polska",
+    kraj == "Unknown"        ~ "Nieznany",
+    kraj == "Germany"        ~ "Niemcy",
+    kraj == "France"         ~ "Francja",
+    kraj == "Belgium"        ~ "Belgia",
+    kraj == "USA"            ~ "USA",
+    kraj == "Netherlands"    ~ "Holandia",
+    kraj == "Italy"          ~ "Włochy",
+    kraj == "Switzerland"    ~ "Szwajcaria",
+    kraj == "Austria"        ~ "Austria",
+    kraj == "Great Britain"  ~ "Wielka Brytania",
+    kraj == "Sweden"         ~ "Szwecja",
+    kraj == "Denmark"        ~ "Dania",
+    kraj == "Czech Republic" ~ "Czechy",
+    kraj == "Canada"         ~ "Kanada",
+    kraj == "Norway"         ~ "Norwegia",
+    kraj == "Spain"          ~ "Hiszpania",
+    kraj == "United States"  ~ "USA",
+    TRUE                     ~ kraj
+  )
+}
+
+kraje <- dane_czyste %>%
+  mutate(
+    Kraj_pl = tlumacz_kraj(Origin_country),
+    # Kraje stanowiące mniej niż 0,3% łączymy w "Pozostałe kraje", żeby etykiety się nie nakładały
+    Kraj_grupa = fct_lump_prop(as.factor(Kraj_pl), prop = 0.003, other_level = "Pozostałe kraje")
+  ) %>%
+  count(Kraj_grupa) %>%
+  mutate(
+    Udzial = n / nrow(dane_czyste) * 100
+  ) %>%
+  arrange(Udzial)
+
+ggplot(kraje, aes(
+  x = Udzial,
+  y = reorder(Kraj_grupa, Udzial),
+  fill = Udzial
+)) +
+  geom_col(width = 0.75) +
+  geom_text(
+    aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
+    hjust = -0.1,
+    size = 3.8
+  ) +
+  scale_fill_gradient(
+    low = "#A6CEE3",
+    high = "#174A7E"
+  ) +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.25))
+  ) +
+  labs(
+    title = "Struktura ogłoszeń według kraju pochodzenia pojazdu",
+    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert (kraje < 0,3% połączono)",
+    x = "Udział w ogólnej liczbie ogłoszeń (%)",
+    y = "Kraj pochodzenia"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11)
+  )
+
+
+```
+Największą grupę w zestawieniu stanowią ogłoszenia z nieokreślonym krajem pochodzenia (43,2%, czyli 87 955 pojazdów), co wynika z faktu, że sprzedający nie muszą obowiązkowo uzupełniać tej informacji w formularzu. Wśród pozostałych ofert nieznacznie przeważają auta sprowadzone z zagranicy (łącznie 29,7%) nad samochodami kupionymi jako nowe w Polsce (27,1%). Głównym kierunkiem importu są Niemcy, skąd pochodzi 18,6% wszystkich wystawionych pojazdów (ponad 62% aut o zadeklarowanym zagranicznym pochodzeniu), a kolejne miejsca z wyraźnie mniejszym udziałem zajmują Francja (2,3%), Stany Zjednoczone (2,0%) oraz Belgia (1,9%).
+
+```{r}
+marki <- dane_czyste %>%
+  count(Vehicle_brand) %>%
+  mutate(Udzial = n / nrow(dane_czyste) * 100) %>%
+  slice_max(n, n = 15, with_ties = FALSE) %>%
+  arrange(Udzial)
+
+ggplot(marki, aes(
+  x = Udzial,
+  y = reorder(Vehicle_brand, Udzial),
+  fill = Udzial
+)) +
+  geom_col(width = 0.75) +
+  geom_text(
+    aes(label = paste0(format(n, big.mark = " "), " (", round(Udzial, 1), "%)")),
+    hjust = -0.1,
+    size = 3.8
+  ) +
+  scale_fill_gradient(low = "#A6CEE3", high = "#174A7E") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
+  labs(
+    title = "15 najczęściej wystawianych marek samochodów",
+    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
+    x = "Udział w ogólnej liczbie ogłoszeń (%)",
+    y = "Marka pojazdu"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11)
+  )
+```
+Zestawienie wyraźnie pokazuje silną dominację marek niemieckich na polskim rynku wtórnym – liderem jest Volkswagen (8,9% wszystkich ogłoszeń), a tuż za nim plasują się BMW (8,2%), Audi (8,0%), Opel (7,9%) oraz Ford (7,8%). Pięć najpopularniejszych marek odpowiada łącznie za ponad 40% całej analizowanej podaży, a obecność w ścisłej czołówce marek segmentu premium (BMW, Audi, Mercedes-Benz) potwierdza ich duże znaczenie wśród samochodów sprowadzanych z zagranicy.
+
+
+
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+modele <- dane_czyste %>%
+  count(Vehicle_brand, Vehicle_model) %>%
+  mutate(
+    Marka_model = paste(Vehicle_brand, Vehicle_model),
+    Udzial = n / nrow(dane_czyste) * 100
+  ) %>%
+  slice_max(n, n = 10, with_ties = FALSE) %>%
+  arrange(Udzial)
+
+ggplot(modele, aes(
+  x = Udzial,
+  y = reorder(Marka_model, Udzial),
+  fill = Udzial
+)) +
+  geom_col(width = 0.75) +
+  geom_text(
+    aes(label = format(n, big.mark = " ")),
+    hjust = -0.1,
+    size = 3.8
+  ) +
+  scale_fill_gradient(
+    low = "#A6CEE3",
+    high = "#174A7E"
+  ) +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.2))
+  ) +
+  labs(
+    title = "10 najczęściej wystawianych modeli samochodów",
+    subtitle = "Liczba ogłoszeń i udział w całkowitej liczbie ofert",
+    x = "Udział w ogólnej liczbie ogłoszeń (%)",
+    y = "Marka i model"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11)
+  )
+```
+
+Najczęściej wystawianym modelem na polskim rynku wtórnym jest Opel Astra (5 232 ogłoszenia, nieco ponad 2,5% wszystkich ofert), wyprzedzający Audi A4 (4 496) oraz BMW Serii 3 (4 480). Zestawienie pokazuje wyraźny podział popytu między popularne auta kompaktowe i rodzinne (Astra, Golf, Passat, Octavia, Focus, Mondeo) a modele klasy średniej i wyższej marek premium (Audi A4 i A6, BMW Serii 3 i 5), przy czym dziesięć najpopularniejszych modeli odpowiada łącznie za niemal 20% całej podaży na rynku.
+
+
+```{r}
+dane_zabytki <- dane_czyste %>%
+  mutate(
+    Wiek = 2021 - Production_year,
+    Kategoria_wiekowa = ifelse(Wiek >= 30, "Auta zabytkowe (30+ lat)", "Auta współczesne (< 30 lat)")
+  )
+
+# Dla czytelności losujemy 6000 aut współczesnych i bierzemy WSZYSTKIE zabytki
+set.seed(123)
+probka_wykres <- bind_rows(
+  dane_zabytki %>% filter(Wiek >= 30),
+  dane_zabytki %>% filter(Wiek < 30) %>% slice_sample(n = 6000)
+)
+
+ggplot(probka_wykres, aes(x = Mileage_km, y = Price)) +
+  geom_point(alpha = 0.25, color = "#5B9BD5") +
+  geom_smooth(method = "lm", color = "#174A7E", linewidth = 1.2) +
+  facet_wrap(~ Kategoria_wiekowa, scales = "free_x") +
+  scale_y_log10(labels = scales::label_number(big.mark = " ")) +
+  scale_x_continuous(labels = scales::label_number(big.mark = " ")) +
+  labs(
+    title = "Wpływ przebiegu na cenę: auta zabytkowe vs współczesne",
+    subtitle = "Skala logarytmiczna ceny wraz z linią trendu (regresja liniowa)",
+    x = "Przebieg [km]",
+    y = "Cena ofertowa [PLN, skala log]"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    axis.title = element_text(size = 11),
+    strip.text = element_text(face = "bold", size = 11)
+  )
+```
+Wykres potwierdza, że przebieg oddziałuje na cenę inaczej w zależności od wieku pojazdu. W przypadku aut współczesnych (< 30 lat) linia trendu opada bardzo stromo – wyższy przebieg wyraźnie i systematycznie obniża wartość samochodu. W segmencie aut zabytkowych (30+ lat) nachylenie linii jest znacznie łagodniejsze, a rozrzut cen przy małych przebiegach bardzo szeroki, ponieważ o wycenie decyduje przede wszystkim unikatowość modelu i stan zachowania, a nie stan licznika.
 
 
 
